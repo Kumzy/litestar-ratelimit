@@ -55,6 +55,7 @@ dev = [
     "ruff>=0.8",
     "mypy>=1.13",
     "pyright",
+    "pyrefly>=1.0",
     "pre-commit>=3.7",
     "bump-my-version",
     # backends under test
@@ -137,3 +138,10 @@ exclude_lines = [
     "pragma: no cover",
     "raise NotImplementedError",
 ]
+
+[tool.pyrefly]
+project-includes = ["src", "tests"]
+project-excludes = ["**/scripts/"]
+python-version = "3.11"
+preset = "strict"
+permissive-ignores = true
