@@ -539,7 +539,7 @@ requires-dist = [
     { name = "aiomcache", marker = "extra == 'all'", specifier = ">=0.8" },
     { name = "aiomcache", marker = "extra == 'memcached'", specifier = ">=0.8" },
     { name = "limits", specifier = ">=5" },
-    { name = "litestar", specifier = ">=2.0" },
+    { name = "litestar", specifier = ">=2.15" },
     { name = "redis", marker = "extra == 'all'", specifier = ">=5.0" },
     { name = "redis", marker = "extra == 'redis'", specifier = ">=5.0" },
     { name = "typing-extensions", specifier = ">=4.0" },

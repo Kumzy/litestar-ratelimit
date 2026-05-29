@@ -31,7 +31,7 @@ classifiers = [
 ]
 dependencies = [
     "limits>=5",
-    "litestar>=2.0",
+    "litestar>=2.15",
     "typing-extensions>=4.0",
 ]
 
