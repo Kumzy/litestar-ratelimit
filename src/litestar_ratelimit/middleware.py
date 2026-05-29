@@ -18,6 +18,7 @@ from litestar.connection import ASGIConnection
 from litestar.datastructures import MutableScopeHeaders
 from litestar.enums import ScopeType
 from litestar.middleware import ASGIMiddleware
+from typing_extensions import override
 
 from litestar_ratelimit.exceptions import RateLimitExceededError
 from litestar_ratelimit.headers import build_rate_limit_headers
@@ -39,6 +40,7 @@ class RateLimitMiddleware(ASGIMiddleware):
     def __init__(self, config: RateLimitConfig) -> None:
         self.config = config
 
+    @override
     async def handle(self, scope: Scope, receive: Receive, send: Send, next_app: ASGIApp) -> None:
         """Resolve the effective limit, consume quota, and raise/annotate accordingly."""
         limit = self._resolve_limit(scope)
