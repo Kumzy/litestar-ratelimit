@@ -58,18 +58,6 @@ lint:                                               ## Run linting and formattin
 	@uv run ruff format .
 	@echo "$(OK) Ruff complete"
 
-.PHONY: mypy
-mypy:                                               ## Run mypy type checking
-	@echo "$(INFO) Running Mypy..."
-	@uv run mypy .
-	@echo "$(OK) Mypy complete"
-
-.PHONY: pyright
-pyright:                                            ## Run pyright type checking
-	@echo "$(INFO) Running Pyright..."
-	@uv run pyright
-	@echo "$(OK) Pyright complete"
-
 .PHONY: pyrefly
 pyrefly:                                            ## Run pyrefly type checking (strict preset)
 	@echo "$(INFO) Running Pyrefly..."
@@ -102,7 +90,7 @@ coverage:                                           ## Run tests with coverage
 	@echo "$(OK) Coverage report: htmlcov/index.html"
 
 .PHONY: check
-check: lint mypy pyright test                       ## Run all quality checks
+check: lint pyrefly test                            ## Run all quality checks
 
 # =============================================================================
 # Maintenance
@@ -111,7 +99,7 @@ check: lint mypy pyright test                       ## Run all quality checks
 .PHONY: clean
 clean:                                              ## Cleanup artifacts
 	@echo "$(INFO) Cleaning artifacts..."
-	@rm -rf .pytest_cache .ruff_cache .mypy_cache .pyrefly_cache build/ dist/ htmlcov/ .coverage
+	@rm -rf .pytest_cache .ruff_cache .pyrefly_cache build/ dist/ htmlcov/ .coverage
 	@find . -type d -name "__pycache__" -exec rm -rf {} +
 	@echo "$(OK) Cleaned"
 
