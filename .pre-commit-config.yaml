@@ -1,0 +1,33 @@
+# Git hooks, managed by prek (https://github.com/j178/prek).
+#
+# Install once:   prek install      (or: make hooks)
+# Run manually:   prek run --all-files
+#
+# Every hook runs through `uv run`, i.e. the project's uv venv (Python 3.11 via
+# .python-version), so tool versions match uv.lock and nothing depends on the
+# system interpreter. (mypy + pyright are intentionally left to `make check`/CI
+# to keep commits fast.)
+default_install_hook_types: [pre-commit]
+default_stages: [pre-commit]
+
+repos:
+  - repo: local
+    hooks:
+      - id: ruff-check
+        name: ruff (lint, autofix)
+        entry: uv run ruff check --fix
+        language: system
+        types_or: [python, pyi]
+        require_serial: true
+      - id: ruff-format
+        name: ruff format
+        entry: uv run ruff format
+        language: system
+        types_or: [python, pyi]
+        require_serial: true
+      - id: flow-beads-sync
+        name: Flow Beads -> spec.md sync
+        entry: uv run python scripts/flow_beads_sync.py
+        language: system
+        pass_filenames: false
+        always_run: true

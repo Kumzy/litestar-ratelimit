@@ -70,10 +70,16 @@ pyright:                                            ## Run pyright type checking
 	@uv run pyright
 	@echo "$(OK) Pyright complete"
 
+.PHONY: hooks
+hooks:                                              ## Install git hooks (prek)
+	@echo "$(INFO) Installing git hooks via prek..."
+	@prek install
+	@echo "$(OK) Hooks installed"
+
 .PHONY: pre-commit
-pre-commit:                                         ## Run pre-commit hooks
-	@echo "$(INFO) Running pre-commit..."
-	@uv run pre-commit run --all-files
+pre-commit:                                         ## Run all git hooks on all files (prek)
+	@echo "$(INFO) Running prek on all files..."
+	@prek run --all-files
 	@echo "$(OK) Pre-commit complete"
 
 .PHONY: test

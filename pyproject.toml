@@ -71,6 +71,10 @@ line-length = 120
 target-version = "py311"
 src = ["src", "tests"]
 fix = true
+# Vendored Flow hook script: kept verbatim, not held to project lint rules.
+# force-exclude ensures the exclusion is honored even when prek passes the file explicitly.
+extend-exclude = ["scripts/flow_beads_sync.py"]
+force-exclude = true
 
 [tool.ruff.format]
 docstring-code-format = true
@@ -108,6 +112,7 @@ known-first-party = ["litestar_ratelimit"]
 python_version = "3.11"
 strict = true
 files = ["src", "tests"]
+exclude = ['^scripts/']  # vendored Flow hook script; not type-checked
 
 [tool.pyright]
 include = ["src", "tests"]
