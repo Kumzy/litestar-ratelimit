@@ -1,0 +1,134 @@
+[project]
+name = "litestar-ratelimit"
+version = "0.1.0"
+description = "Advanced, fully-typed rate limiting plugin for Litestar with pluggable storage backends and per-layer (app/controller/handler) configuration."
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+authors = [
+    { name = "Julien Courtes", email = "julien.courtes@laby.io" },
+]
+keywords = [
+    "litestar",
+    "rate-limit",
+    "rate-limiting",
+    "throttling",
+    "asgi",
+    "middleware",
+    "redis",
+    "memcached",
+]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Framework :: Litestar",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Typing :: Typed",
+]
+dependencies = [
+    "limits>=5",
+    "litestar>=2.0",
+    "typing-extensions>=4.0",
+]
+
+[project.optional-dependencies]
+redis = ["redis>=5.0"]
+memcached = ["aiomcache>=0.8"]
+all = ["redis>=5.0", "aiomcache>=0.8"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/litestar_ratelimit"]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.0",
+    "pytest-asyncio>=0.24",
+    "pytest-cov",
+    "ruff>=0.8",
+    "mypy>=1.13",
+    "pyright",
+    "pre-commit>=3.7",
+    "bump-my-version",
+    # backends under test
+    "redis>=5.0",
+    "fakeredis>=2.0",
+    "aiomcache>=0.8",
+]
+
+[tool.uv]
+default-groups = ["dev"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+src = ["src", "tests"]
+fix = true
+
+[tool.ruff.format]
+docstring-code-format = true
+docstring-code-line-length = 80
+
+[tool.ruff.lint]
+select = ["ALL"]
+fixable = ["ALL"]
+ignore = [
+    "A003",    # class attribute shadowing builtin
+    "ANN401",  # typing.Any disallowed
+    "D100",    # missing docstring in public module
+    "D104",    # missing docstring in public package
+    "D107",    # missing docstring in __init__
+    "D203",    # 1 blank line before class docstring
+    "D213",    # multi-line docstring second line
+    "E501",    # line too long (handled by formatter)
+    "ISC001",  # formatter incompatible
+    "COM812",  # missing trailing comma
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101", "PLR2004", "ANN", "D", "INP001"]
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
+
+[tool.ruff.lint.mccabe]
+max-complexity = 12
+
+[tool.ruff.lint.isort]
+known-first-party = ["litestar_ratelimit"]
+
+[tool.mypy]
+python_version = "3.11"
+strict = true
+files = ["src", "tests"]
+
+[tool.pyright]
+include = ["src", "tests"]
+pythonVersion = "3.11"
+strict = ["src/litestar_ratelimit/**/*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+filterwarnings = ["error", "ignore::DeprecationWarning:pkg_resources"]
+xfail_strict = true
+
+[tool.coverage.run]
+branch = true
+source = ["src/litestar_ratelimit"]
+omit = ["*/tests/*"]
+
+[tool.coverage.report]
+fail_under = 80
+exclude_lines = [
+    "if TYPE_CHECKING:",
+    "pragma: no cover",
+    "raise NotImplementedError",
+]
