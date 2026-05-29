@@ -17,12 +17,12 @@ This project uses **Flow** for context-driven development. Authoritative project
 make install   # set up environment (uv sync --dev)
 make test      # run pytest
 make lint      # ruff check --fix + format
-make check     # lint + mypy + pyright + test (run before committing)
+make check     # lint + pyrefly + test (run before committing)
 ```
 
 ## Working agreements
 
-- **Fully typed**: strict mypy + pyright; ship `py.typed`; avoid `Any` in public APIs.
+- **Fully typed**: pyrefly strict preset; ship `py.typed`; avoid `Any` in public APIs.
 - **TDD**: write tests before implementation; keep ≥80% coverage.
 - **Task memory**: tracked in Beads (`bd`, local-only/stealth). Use `bd ready` and `/flow:flow-status`.
 - **Minimal, targeted changes**; document tech-stack changes in `.agents/tech-stack.md` *before* implementing.
