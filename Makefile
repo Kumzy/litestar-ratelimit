@@ -70,6 +70,12 @@ pyright:                                            ## Run pyright type checking
 	@uv run pyright
 	@echo "$(OK) Pyright complete"
 
+.PHONY: pyrefly
+pyrefly:                                            ## Run pyrefly type checking (strict preset)
+	@echo "$(INFO) Running Pyrefly..."
+	@uv run pyrefly check
+	@echo "$(OK) Pyrefly complete"
+
 .PHONY: hooks
 hooks:                                              ## Install git hooks (prek)
 	@echo "$(INFO) Installing git hooks via prek..."
@@ -105,7 +111,7 @@ check: lint mypy pyright test                       ## Run all quality checks
 .PHONY: clean
 clean:                                              ## Cleanup artifacts
 	@echo "$(INFO) Cleaning artifacts..."
-	@rm -rf .pytest_cache .ruff_cache .mypy_cache build/ dist/ htmlcov/ .coverage
+	@rm -rf .pytest_cache .ruff_cache .mypy_cache .pyrefly_cache build/ dist/ htmlcov/ .coverage
 	@find . -type d -name "__pycache__" -exec rm -rf {} +
 	@echo "$(OK) Cleaned"
 
