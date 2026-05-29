@@ -107,6 +107,19 @@ async def test_unmatched_path_bypasses_with_404() -> None:
         assert (await client.get("/does-not-exist")).status_code == 404
 
 
+async def test_invalid_opt_value_type_is_a_server_error() -> None:
+    # A misconfigured opt (not RateLimit/str/None) raises TypeError in the
+    # middleware, which Litestar surfaces as a 500.
+    @get("/bad", opt={"rate_limit": 123})
+    async def bad() -> dict[str, bool]:
+        return {"ok": True}
+
+    config = RateLimitConfig()
+    app = Litestar(route_handlers=[bad], middleware=[config.middleware])
+    async with AsyncTestClient(app=app, raise_server_exceptions=False) as client:
+        assert (await client.get("/bad")).status_code == 500
+
+
 async def test_str_opt_value_is_coerced_to_ratelimit() -> None:
     @get("/str-limit", opt={"rate_limit": "2/minute"})
     async def str_limit() -> dict[str, bool]:
