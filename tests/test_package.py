@@ -8,6 +8,13 @@ def test_version_is_exposed() -> None:
 
 
 def test_public_api_is_exactly_these_names() -> None:
-    assert litestar_ratelimit.__all__ == ("Algorithm", "Limits", "RateLimit", "__version__", "remote_address")
+    assert litestar_ratelimit.__all__ == (
+        "Algorithm",
+        "Limits",
+        "MemoryStore",
+        "RateLimit",
+        "__version__",
+        "remote_address",
+    )
     for name in litestar_ratelimit.__all__:
         assert hasattr(litestar_ratelimit, name)
