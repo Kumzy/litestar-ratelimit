@@ -21,6 +21,9 @@ if TYPE_CHECKING:
     from redis.asyncio import Redis
 
 _SWEEP_INTERVAL = 60e6
+# Each call to Redis uses a connection. Opening one per request in a burst takes longer than the timeout, and a full
+# connection pool raises, so the burst would escape the limits. The default pool holds 100 since redis-py 8.
+_MAX_CONCURRENT_CALLS = 50
 
 
 def _monotonic() -> float:
@@ -98,12 +101,12 @@ class RedisStore(Store):
     def __init__(self, client: Redis, *, timeout: float = 1.0, _clock: Callable[[], float] | None = None) -> None:
         """Use an existing client, which stays yours to close.
 
-        Give it a pool with enough connections for all the calls made at once (redis-py 8 allows 100 by default): when
-        a pool is full, further calls fail.
+        The store makes up to 50 calls at once, and the others wait. The connection pool of the client must allow as many
+        connections, besides those you use yourself: a call fails if the pool is full. The default pool is enough.
 
         Args:
             client: The client to use.
-            timeout: Seconds a call may take, connecting included, before it counts as failed.
+            timeout: Seconds a call may take, waiting and connecting included, before it counts as failed.
 
         Raises:
             MissingDependencyException: If ``redis`` is not installed.
@@ -117,6 +120,7 @@ class RedisStore(Store):
         self._timeout = timeout
         self._clock = _clock
         self._owns_client = False
+        self._places = asyncio.Semaphore(_MAX_CONCURRENT_CALLS)
         # OSError includes TimeoutError
         self._failures: tuple[type[Exception], ...] = (redis.RedisError, OSError)
         self._script = client.register_script(
@@ -127,16 +131,17 @@ class RedisStore(Store):
     def from_url(cls, url: str, *, timeout: float = 1.0) -> Self:
         """Connect to ``url``, such as ``redis://localhost:6379/0``. Closing the store closes the connections.
 
+        The store opens up to 50 connections. If the URL sets ``max_connections``, it must not be lower.
+
         Args:
             url: The URL of the server, with any option that redis-py accepts.
-            timeout: Seconds a call may take, connecting included, before it counts as failed.
+            timeout: Seconds a call may take, waiting and connecting included, before it counts as failed.
 
         Raises:
             MissingDependencyException: If ``redis`` is not installed.
         """
         redis = _import_redis()
-        # A full pool raises, so a burst of requests would escape the limits. Since version 8 the default is only 100.
-        store = cls(redis.asyncio.Redis.from_url(url, max_connections=2**31), timeout=timeout)
+        store = cls(redis.asyncio.Redis.from_url(url), timeout=timeout)
         store._owns_client = True
         return store
 
@@ -145,7 +150,7 @@ class RedisStore(Store):
         arguments: list[str | int | float] = [int(consume), self._clock() if self._clock else ""]
         for check in checks:
             arguments += (check.algorithm, check.amount, check.window, check.capacity, check.cost)
-        async with self._guard():
+        async with self._guard(), self._places:
             replies = await self._script(keys=[check.key for check in checks], args=arguments)
         return [
             Outcome(
@@ -159,12 +164,13 @@ class RedisStore(Store):
 
     @override
     async def reset(self, key: str) -> None:
-        async with self._guard():
+        async with self._guard(), self._places:
             await self._client.delete(key)
 
     @override
     async def close(self) -> None:
         if self._owns_client:
+            # does not wait for the calls in progress
             async with self._guard():
                 # aclose() would do the same but needs redis 5.0.1
                 await self._client.connection_pool.disconnect()

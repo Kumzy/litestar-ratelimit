@@ -17,9 +17,9 @@ from redis.asyncio import Redis, RedisCluster
 from redis.exceptions import RedisError
 from typing_extensions import override
 
-from litestar_ratelimit._store import Check, StoreError
+from litestar_ratelimit._store import Check, Outcome, StoreError
 from litestar_ratelimit.limits import Algorithm
-from litestar_ratelimit.stores import RedisStore
+from litestar_ratelimit.stores import _MAX_CONCURRENT_CALLS, RedisStore
 
 ALGORITHMS: tuple[Algorithm, ...] = ("fixed-window", "moving-window", "sliding-window", "gcra")
 
@@ -98,12 +98,87 @@ async def test_survives_a_script_flush(client: Redis, prefix: str) -> None:
 
 @pytest.mark.parametrize("algorithm", ALGORITHMS)
 async def test_parallel_hits_never_exceed_the_limit(redis_url: str, prefix: str, algorithm: Algorithm) -> None:
-    # more calls at once than the default pool of redis-py 8 has connections
     store = RedisStore.from_url(redis_url, timeout=10)
     check = Check(prefix, algorithm, 50, 86_400, 50, 1)
     results = await asyncio.gather(*(store.apply([check], consume=True) for _ in range(200)))
     await store.close()
     assert sum(outcome.allowed for (outcome,) in results) == 50
+
+
+def named(url: str, name: str) -> str:
+    return f"{url}{'&' if '?' in url else '?'}client_name={name}"
+
+
+async def count_connections(client: Redis, name: str) -> int:
+    return sum(connection["name"] == name for connection in await client.client_list())
+
+
+@pytest.mark.parametrize("own_client", [True, False])
+async def test_a_burst_neither_fails_nor_opens_many_connections(
+    client: Redis, redis_url: str, prefix: str, *, own_client: bool
+) -> None:
+    name = f"litestar-ratelimit-{uuid.uuid4()}"
+    async with Redis.from_url(named(redis_url, name)) as given:
+        store = RedisStore.from_url(named(redis_url, name), timeout=10) if own_client else RedisStore(given, timeout=10)
+        check = Check(prefix, "gcra", 5, 3600, 5, 1)
+        results = await asyncio.gather(*(store.apply([check], consume=True) for _ in range(1000)))
+        assert sum(outcome.allowed for (outcome,) in results) == 5
+        # the pool keeps every connection it has opened
+        assert 1 < await count_connections(client, name) <= _MAX_CONCURRENT_CALLS
+        await store.close()
+
+
+@pytest.mark.parametrize("steps", range(5))
+async def test_cancelled_calls_give_their_place_back(steps: int) -> None:
+    class Gated(Redis):
+        gate = asyncio.Event()
+        running = 0
+
+        @override
+        async def execute_command(self, *_: Any, **__: Any) -> list[object]:
+            self.running += 1
+            try:
+                await self.gate.wait()
+            finally:
+                self.running -= 1
+            return []
+
+    def start(count: int) -> list[asyncio.Task[list[Outcome]]]:
+        return [asyncio.create_task(store.apply([], consume=True)) for _ in range(count)]
+
+    client = Gated()
+    store = RedisStore(client, timeout=10)
+    running, waiting = start(_MAX_CONCURRENT_CALLS), start(_MAX_CONCURRENT_CALLS)
+    await asyncio.sleep(0.01)
+    assert client.running == _MAX_CONCURRENT_CALLS
+
+    # the waiting calls are cancelled at different points of being let in
+    client.gate.set()
+    for _ in range(steps):
+        await asyncio.sleep(0)
+    client.gate.clear()
+    for task in waiting:
+        task.cancel()
+    await asyncio.gather(*waiting, return_exceptions=True)
+
+    running += start(2 * _MAX_CONCURRENT_CALLS)
+    await asyncio.sleep(0.01)
+    assert client.running == _MAX_CONCURRENT_CALLS
+    client.gate.set()
+    await asyncio.gather(*running)
+
+
+async def test_waiting_for_a_place_counts_towards_the_timeout_and_does_not_block_close() -> None:
+    async with serve(never_answer) as address:
+        store = RedisStore.from_url(f"redis://{address}", timeout=0.5)
+        calls = [asyncio.create_task(store.apply([], consume=True)) for _ in range(2 * _MAX_CONCURRENT_CALLS)]
+        await asyncio.sleep(0.1)
+        async with asyncio.timeout(0.3):
+            await store.close()
+        async with asyncio.timeout(0.8):
+            results = await asyncio.gather(*calls, return_exceptions=True)
+        assert all(isinstance(result, StoreError) for result in results)
+        await store.close()
 
 
 async def test_every_key_expires_when_its_state_does(client: Redis, prefix: str) -> None:
@@ -244,15 +319,12 @@ async def test_close_leaves_a_client_it_was_given_open(client: Redis) -> None:
 async def test_close_closes_its_own_client(client: Redis, redis_url: str) -> None:
     name = f"litestar-ratelimit-{uuid.uuid4()}"
 
-    async def is_connected() -> bool:
-        return any(connection["name"] == name for connection in await client.client_list())
-
-    store = RedisStore.from_url(f"{redis_url}{'&' if '?' in redis_url else '?'}client_name={name}")
+    store = RedisStore.from_url(named(redis_url, name))
     await store.apply([], consume=False)
-    assert await is_connected()
+    assert await count_connections(client, name) == 1
     await store.close()
     async with asyncio.timeout(5):
-        while await is_connected():  # noqa: ASYNC110 - the server cannot tell us
+        while await count_connections(client, name):  # noqa: ASYNC110 - the server cannot tell us
             await asyncio.sleep(0.01)
 
 
