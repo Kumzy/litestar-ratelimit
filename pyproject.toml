@@ -29,7 +29,6 @@ classifiers = [
     "Typing :: Typed",
 ]
 dependencies = [
-    "limits>=5",
     "litestar>=3.0.0b0",
     "typing-extensions>=4.0",
 ]

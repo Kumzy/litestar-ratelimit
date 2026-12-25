@@ -17,8 +17,8 @@ if TYPE_CHECKING:
 def remote_address(connection: ASGIConnection[Any, Any, Any, Any]) -> str:
     """Return the connection's client IP, or ``"unknown"`` when it is unavailable.
 
-    Note: this reads the socket peer only and never trusts ``X-Forwarded-For``;
-    proxy-aware key functions are an opt-in feature of a later chapter.
+    This reads the peer address the server reports and never trusts ``X-Forwarded-For``;
+    behind a proxy, use the server's proxy support.
     """
     client = connection.client
-    return client.host if client is not None else "unknown"
+    return client.host if client and client.host else "unknown"
