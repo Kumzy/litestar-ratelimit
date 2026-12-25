@@ -163,10 +163,11 @@ async def test_invalid_limits_raise(limiter: RateLimiter, limit: str | RateLimit
             await call(limit, "ann")
 
 
-async def test_a_negative_cost_raises(limiter: RateLimiter) -> None:
+@pytest.mark.parametrize("cost", [-1, True, 0.5])
+async def test_a_bad_cost_raises(limiter: RateLimiter, cost: Any) -> None:
     for call in (limiter.hit, limiter.peek):
-        with pytest.raises(ValueError, match="cost"):
-            await call("5/minute", "ann", cost=-1)
+        with pytest.raises(ValueError, match="cost of '5/minute'"):
+            await call("5/minute", "ann", cost=cost)
 
 
 async def test_disabled_always_allows_without_the_store() -> None:

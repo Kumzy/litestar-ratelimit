@@ -39,7 +39,8 @@ class RateLimiter:
             and reports the full quota.
 
         Raises:
-            ValueError: If the limit is not exactly one valid, static rate, or ``cost`` is negative.
+            ValueError: If the limit is not exactly one valid, static rate, or ``cost`` is not an
+                integer of at least 0.
             ServiceUnavailableException: If the store failed and ``on_store_error`` is ``"deny"``.
         """
         return await self._apply(_resolve(limit, key, cost), consume=True)
@@ -56,7 +57,8 @@ class RateLimiter:
             The decision, as for ``hit``.
 
         Raises:
-            ValueError: If the limit is not exactly one valid, static rate, or ``cost`` is negative.
+            ValueError: If the limit is not exactly one valid, static rate, or ``cost`` is not an
+                integer of at least 0.
             ServiceUnavailableException: If the store failed and ``on_store_error`` is ``"deny"``.
         """
         return await self._apply(_resolve(limit, key, cost), consume=False)

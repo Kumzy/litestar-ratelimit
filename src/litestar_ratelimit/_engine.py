@@ -87,7 +87,7 @@ class Engine:
 
         Raises:
             ServiceUnavailableException: If the store failed and a limit denies in that case.
-            ValueError: If a rate is invalid or a cost is negative.
+            ValueError: If a rate is invalid or a cost is not an integer of at least 0.
         """
         checks = [self._check(hit) for hit in hits]
         if not self.enabled:
@@ -122,8 +122,9 @@ class Engine:
             self._handle_failure([hit], error)
 
     def _check(self, hit: Hit) -> Check:
-        if hit.cost < 0:
-            msg = f"cost must not be negative: {hit.cost}"
+        # costs also come from user callables, so the type is not certain
+        if isinstance(hit.cost, bool) or not isinstance(hit.cost, int) or hit.cost < 0:
+            msg = f"the cost of {hit.limit.name!r} must be an integer of at least 0, not {hit.cost!r}"
             raise ValueError(msg)
         rate = parse_rate(hit.rate)
         algorithm = hit.limit.algorithm or self._algorithm
