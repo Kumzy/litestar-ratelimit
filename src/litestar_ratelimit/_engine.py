@@ -43,7 +43,8 @@ class Hit:
 
     limit: RateLimit
     rate: str
-    scope: str
+    scope: str | tuple[str, str]
+    """A scope given by the user, or the method and path template of a route."""
     identity: str
     cost: int = 1
 
@@ -128,11 +129,14 @@ class Engine:
             raise ValueError(msg)
         rate = parse_rate(hit.rate)
         algorithm = hit.limit.algorithm or self._algorithm
+        # one part or two, so that a scope given by the user never equals that of a route
+        scope = (hit.scope,) if isinstance(hit.scope, str) else hit.scope
+        # names are compared ignoring case everywhere
+        name = hit.limit.name.casefold()
         key = storage_key(
             self._prefix,
             algorithm,
-            # names are compared ignoring case everywhere
-            (hit.scope, hit.limit.name.casefold(), str(rate.amount), str(rate.window), str(hit.capacity), hit.identity),
+            (*scope, name, str(rate.amount), str(rate.window), str(hit.capacity), hit.identity),
             secret=self._secret,
         )
         return Check(key, algorithm, rate.amount, rate.window, hit.capacity, hit.cost)

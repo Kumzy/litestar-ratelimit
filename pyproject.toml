@@ -54,6 +54,8 @@ dev = [
     "bump-my-version",
     # backends under test
     "redis>=5.0",
+    # real authentication in tests
+    "litestar[jwt]",
     # server for the end-to-end check
     "uvicorn>=0.30",
     "httpx>=0.27",

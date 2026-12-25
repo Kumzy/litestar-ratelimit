@@ -13,6 +13,7 @@ from litestar_ratelimit.limits import (
     RateLimit,
     SkipFunc,
 )
+from litestar_ratelimit.plugin import RateLimitPlugin
 from litestar_ratelimit.stores import MemoryStore, RedisStore
 
 __version__ = "0.1.0"
@@ -28,6 +29,7 @@ __all__ = (
     "RateFunc",
     "RateLimit",
     "RateLimitExceededException",
+    "RateLimitPlugin",
     "RateLimiter",
     "RedisStore",
     "SkipFunc",

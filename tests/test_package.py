@@ -19,6 +19,7 @@ def test_public_api_is_exactly_these_names() -> None:
         "RateFunc",
         "RateLimit",
         "RateLimitExceededException",
+        "RateLimitPlugin",
         "RateLimiter",
         "RedisStore",
         "SkipFunc",
