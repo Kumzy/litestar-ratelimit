@@ -6,7 +6,7 @@ readme = "README.md"
 requires-python = ">=3.11"
 license = "MIT"
 authors = [
-    { name = "Julien Courtes", email = "julien.courtes@laby.io" },
+    { name = "Julien Courtes", email = "courtes.julien@gmail.com" },
 ]
 keywords = [
     "litestar",
