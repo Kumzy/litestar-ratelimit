@@ -263,6 +263,38 @@ async def test_a_clock_moving_back_grants_no_quota(store: Store, clock: Clock, a
     assert 0 <= (await peek(store, check)).remaining <= before
 
 
+async def test_moving_window_stays_in_order_when_the_clock_moves_back(store: Store, clock: Clock) -> None:
+    check = make("moving-window", 2, 60)
+    start = clock.now
+    allowed: list[bool] = []
+    for seconds in (100, 50, 111, 111):
+        clock.now = start + seconds * SECOND
+        allowed.append((await hit(store, check)).allowed)
+    assert allowed == [True, True, False, False]
+    # the hit made at 50 counts as made at 100
+    clock.now = start + 160 * SECOND - 1
+    assert (await peek(store, check)).remaining == 0
+    clock.now += 1
+    assert (await peek(store, check)).remaining == 2
+
+
+@pytest.mark.parametrize("algorithm", ALGORITHMS)
+async def test_a_clock_moving_back_then_forward_grants_no_quota(
+    store: Store, clock: Clock, algorithm: Algorithm
+) -> None:
+    check = make(algorithm, 5, 60)
+    clock.advance(100)
+    allowed = (await hit(store, check)).allowed
+    clock.advance(-50)
+    for _ in range(3):
+        allowed += (await hit(store, check)).allowed
+    clock.advance(61)
+    # 11 s after the first hit, GCRA has not refilled a whole one and the windows are not over
+    for _ in range(6):
+        allowed += (await hit(store, check)).allowed
+    assert allowed == 5
+
+
 # (amount, window, capacity for GCRA). The large ones make products that a double cannot hold exactly.
 RATES = [(1, 1, 3), (7, 1, 7), (3, 60, 2), (100, 3600, 250), (1_000_003, 86_400, 1_000_003), (9_999_991, 2_592_000, 77)]
 
@@ -399,6 +431,8 @@ async def test_gcra_never_exceeds_burst_plus_elapsed(
 async def test_redis_store_answers_like_the_memory_store(redis_store: Store, clock: Clock, seed: int) -> None:
     rng = random.Random(seed)  # noqa: S311
     memory = MemoryStore(_clock=clock)
+    # what it has swept would not come back when the clock moves back
+    memory._next_sweep = float("inf")  # noqa: SLF001
     limits = [
         make(algorithm, amount, window, capacity=burst if algorithm == "gcra" else amount, key=f"{algorithm}{amount}")
         for algorithm in ALGORITHMS
@@ -407,7 +441,9 @@ async def test_redis_store_answers_like_the_memory_store(redis_store: Store, clo
     ]
     allowed = refused = 0
     for _ in range(300):
-        clock.advance(rng.choice([0, 0.000001, rng.random(), rng.random() * 60, rng.random() * 100_000]))
+        clock.advance(
+            rng.choice([0, 0.000001, rng.random(), rng.random() * 60, rng.random() * -90, rng.random() * 100_000])
+        )
         checks = [
             replace(limit, cost=rng.choice([0, 1, 1, rng.randint(1, limit.capacity), limit.capacity + 1]))
             for limit in rng.sample(limits, rng.randint(1, 4))

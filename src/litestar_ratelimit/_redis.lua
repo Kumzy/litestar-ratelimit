@@ -121,7 +121,12 @@ local function consume(check, state)
     if check.algorithm == 'fixed-window' then
         return {state[1], state[2] + check.cost}
     elseif check.algorithm == 'moving-window' then
-        return {expired = state.expired, length = state.length + check.cost, last = now}
+        -- the log must stay sorted, even if the clock went back
+        local last = now
+        if state.length > 0 then
+            last = math.max(now, entry(check, state.expired + state.length - 1))
+        end
+        return {expired = state.expired, length = state.length + check.cost, last = last}
     elseif check.algorithm == 'sliding-window' then
         return {state[1], state[2], state[3] + check.cost}
     else
@@ -149,7 +154,7 @@ local function write(check, state)
         state.expired = 0
         local times = {}
         for index = 1, math.min(check.cost, PUSH_SIZE) do
-            times[index] = string.format('%.17g', now)
+            times[index] = string.format('%.17g', state.last)
         end
         for pushed = 0, check.cost - 1, PUSH_SIZE do
             redis.call('RPUSH', check.key, unpack(times, 1, math.min(PUSH_SIZE, check.cost - pushed)))

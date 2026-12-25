@@ -107,7 +107,8 @@ def consume(check: Check, state: State, now: float) -> State:
         case "fixed-window":
             return (state[0], state[1] + check.cost)
         case "moving-window":
-            return state + (now,) * check.cost
+            # the log must stay sorted, even if the clock went back
+            return state + (max(now, state[-1]) if state else now,) * check.cost
         case "sliding-window":
             return (state[0], state[1], state[2] + check.cost)
         case "gcra":
