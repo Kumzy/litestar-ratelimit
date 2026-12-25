@@ -133,7 +133,7 @@ limits = Limits(
 - **`before_auth=True`:** every request counts, but `request.user` is not available, and using it gives a `500`.
 
 This concerns authentication set up on the app. **List `RateLimitPlugin` last**, after any plugin that adds authentication. Litestar's
-JWT authentication skips `OPTIONS` and `HEAD` by default; a limit that uses `request.user` on a `HEAD` route needs a `skip` or a key that allows for it.
+JWT authentication skips `HEAD` requests by default, and any path you exclude, such as `/login`. There, a limit that uses `request.user` gives a `500`: use `Limits(..., replace=True)`, or a `skip`.
 A route with limits of both kinds makes two calls to the store.
 
 ## Redis
@@ -207,7 +207,10 @@ Attempts sent at the same moment can all pass `peek` before any is counted. For 
 - **Custom 429 responses:** handle `RateLimitExceededException`, whose `decisions` tell which limits refused. Pass `exc.headers` on to
   keep `Retry-After`.
 - **Headers** follow [draft 12](https://datatracker.ietf.org/doc/draft-ietf-httpapi-ratelimit-headers/) of the IETF standard. Turn them off with `headers=False`.
-- `OPTIONS` requests, WebSockets and mounted ASGI apps are not limited.
+- `OPTIONS` requests, WebSockets and ASGI handlers, mounted or not, are not limited, even if they declare `Limits`.
+- Create one plugin per app: when an app shuts down, it closes the plugin's store.
+- The plugin needs the first and last places among the app's middleware, so it cannot be combined with other middleware that
+  requires them through `MiddlewareConstraints`.
 - `RateLimitPlugin(enabled=False)` turns everything off, for example in tests.
 
 Planned features, and why they are not here yet: [roadmap](docs/roadmap.md).

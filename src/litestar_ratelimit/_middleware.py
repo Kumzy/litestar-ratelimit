@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from inspect import isawaitable
-from typing import TYPE_CHECKING, TypeVar
+from typing import TYPE_CHECKING, TypeVar, cast
 
 from litestar.datastructures import MutableScopeHeaders
 from litestar.enums import ScopeType
@@ -20,6 +20,7 @@ if TYPE_CHECKING:
     from typing import Any
 
     from litestar import Request
+    from litestar.handlers import HTTPRouteHandler
     from litestar.types import ASGIApp, Message, Receive, RouteHandlerType, Scope, Send
 
     from litestar_ratelimit._engine import Decision, Engine
@@ -53,7 +54,9 @@ class RateLimitMiddleware(ASGIMiddleware):
             await next_app(scope, receive, send)
             return
 
-        request = scope["litestar_app"].request_class(scope, receive, send)
+        # HTTP requests only reach HTTP handlers here, as ``scopes`` leaves the others out
+        handler = cast("HTTPRouteHandler", scope["route_handler"])
+        request = handler.request_class(scope, receive, send)
         decisions = await self._engine.apply(await self._hits(request), consume=True)
         # none if nothing applies to this request, or if the store failed and that is allowed
         if not decisions:

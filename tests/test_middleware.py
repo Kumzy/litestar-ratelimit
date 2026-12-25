@@ -309,7 +309,8 @@ async def test_a_callable_may_read_the_body() -> None:
         assert (await client.post("/", json={"email": "b"})).status_code == 201
 
 
-async def test_callables_get_the_request_class_of_the_app() -> None:
+@pytest.mark.parametrize("layer", ["app", "router"])
+async def test_callables_get_the_request_class_of_the_handler(layer: str) -> None:
     class CustomRequest(Request[Any, Any, Any]):
         identity = "custom"
 
@@ -319,9 +320,30 @@ async def test_callables_get_the_request_class_of_the_app() -> None:
         seen.append(request)
         return "x"
 
-    async with client_for(index, limits=RateLimit("1/minute", key=key), request_class=CustomRequest) as client:
-        await client.get("/")
+    router = Router("/", route_handlers=[index], request_class=CustomRequest if layer == "router" else None)
+    app_class = CustomRequest if layer == "app" else None
+    async with client_for(router, limits=RateLimit("1/minute", key=key), request_class=app_class) as client:
+        assert (await client.get("/")).status_code == 200
     assert isinstance(seen[0], CustomRequest)
+
+
+async def test_each_path_of_a_handler_counts_separately() -> None:
+    @get(["/a", "/b"])
+    async def handler() -> None: ...
+
+    async with client_for(handler, limits="1/minute") as client:
+        assert await statuses(client, "/a", 2) == [200, 429]
+        assert await statuses(client, "/b", 2) == [200, 429]
+
+
+async def test_routes_registered_later_are_limited() -> None:
+    @get("/late", plugin_configs=[Limits("1/minute")])
+    async def handler() -> None: ...
+
+    client = client_for()
+    client.app.register(handler)
+    async with client:
+        assert await statuses(client, "/late", 2) == [200, 429]
 
 
 def returning(value: object) -> Callable[[Request[Any, Any, Any]], Any]:
