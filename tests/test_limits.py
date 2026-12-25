@@ -178,3 +178,9 @@ def test_merge_leaves_both_sides_unchanged() -> None:
     outer, inner = Limits("1/day"), Limits("2/day")
     inner.merge(outer)
     assert (summary(outer), summary(inner)) == ([("1/day", "1/day")], [("2/day", "2/day")])
+
+
+def test_lambda_rate_needs_a_name() -> None:
+    with pytest.raises(ImproperlyConfiguredException, match="name is required"):
+        RateLimit(lambda _: "1/minute")
+    assert RateLimit(lambda _: "1/minute", name="plan").name == "plan"

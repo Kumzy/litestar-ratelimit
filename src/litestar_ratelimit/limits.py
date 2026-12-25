@@ -32,7 +32,7 @@ class RateLimit:
         rate: A rate such as ``"10/minute"`` or ``"5 per 2 hours"``, or a callable returning one, or returning
             ``None`` for no limit on this request.
         name: Name used in headers, in storage keys and to merge layers. Must be printable ASCII. Defaults to the
-            rate string, or to the callable's ``__name__``.
+            rate string, or to the callable's ``__name__``. Required for lambdas.
         key: Returns the client identity. Defaults to the plugin's ``key``.
         scope: Routes using the same scope, name, rate and algorithm share one counter. Defaults to the route.
         cost: Units one request consumes, or a callable returning them.
@@ -82,7 +82,8 @@ class RateLimit:
             default_name = getattr(self.rate, "__name__", "")
 
         name = self.name or default_name
-        if not name:
+        # every lambda has the same name, so two of them would replace each other when layers merge
+        if not name or name == "<lambda>":
             _fail(f"a name is required for the rate {self.rate!r}")
         if not (name.isascii() and name.isprintable()):
             _fail(f"name must be printable ASCII: {name!r}")
