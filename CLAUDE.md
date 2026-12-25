@@ -1,15 +1,10 @@
 # litestar-ratelimit
 
-Advanced, fully-typed rate-limiting **plugin for Litestar** — a more capable alternative to Litestar's built-in `RateLimitMiddleware` (multiple algorithms, pluggable storage backends, and configuration at the app / controller / handler levels).
+Fully-typed rate-limiting **plugin for Litestar 3**: several algorithms, limits on every layer, and storage in memory or Redis.
 
-This project uses **Flow** for context-driven development. Authoritative project context lives in `.agents/` (local-only, not committed):
-
-- **Product & scope** → `.agents/product.md`
-- **Tech stack** → `.agents/tech-stack.md`
-- **API & quality guidelines** → `.agents/product-guidelines.md`
-- **Workflow & commands** → `.agents/workflow.md`
-- **Patterns (read before new work)** → `.agents/patterns.md`
-- **Index** → `.agents/index.md`
+- **Usage** → `README.md`
+- **Design and decisions** → `docs/superpowers/specs/2026-12-25-ratelimit-engine-design.md`
+- **Postponed features** → `docs/roadmap.md`
 
 ## Essential commands
 
@@ -18,13 +13,15 @@ make install   # set up environment (uv sync --dev)
 make test      # run pytest
 make lint      # ruff check --fix + format
 make check     # lint + pyrefly + test (run before committing)
+make coverage  # tests with the coverage gate
 ```
 
 ## Working agreements
 
 - **Fully typed**: pyrefly strict preset; ship `py.typed`; avoid `Any` in public APIs.
 - **TDD**: write tests before implementation; keep ≥95% coverage.
-- **Task memory**: tracked in Beads (`bd`, local-only/stealth). Use `bd ready` and `/flow:flow-status`.
-- **Minimal, targeted changes**; document tech-stack changes in `.agents/tech-stack.md` *before* implementing.
+- **Keep it simple**: minimal, targeted changes. Everything public is exported from `__init__.py`; modules starting with `_` are private.
+- `_redis.lua` repeats the arithmetic of `_algorithms.py`. Change both together; the store tests compare them.
+- Litestar 3 is pinned to a git commit in `pyproject.toml` until it is released.
 - Prefer the repo's real commands (`make ...`) over ad hoc invocations.
 - Package import name is `litestar_ratelimit`; distribution name is `litestar-ratelimit`.

@@ -1,6 +1,6 @@
 # litestar-ratelimit: design
 
-Date: 2026-12-25. Status: approved. Plan: `docs/superpowers/plans/2026-12-25-v3-engine.md`.
+Date: 2026-12-25. Status: approved.
 
 Items marked **(call)** are decisions made by the author, not requested by the project owner.
 
@@ -46,8 +46,7 @@ Litestar v2, WebSockets, ASGI mounts, Memcached, MongoDB, Redis Cluster, meta li
 | **A. Own engine (chosen)** | One Redis call, all-or-nothing limits, exact `Retry-After`, GCRA | We maintain the Redis script; fewer backends |
 | B. The `limits` library | Least code, more backends | 2-3 calls, no GCRA, refused fixed-window hits consume, limits consumed one by one |
 
-The owner approved A, the v3-only target, and the feature scope above. This replaces the PRD's "engine =
-`limits`" and "`opt`-based layers" decisions. `.agents/tech-stack.md` and the PRD are updated first.
+The owner approved A, the v3-only target, and the feature scope above.
 
 ## Public API
 

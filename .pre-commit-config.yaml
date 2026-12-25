@@ -31,9 +31,3 @@ repos:
         types_or: [python, pyi]
         pass_filenames: false
         require_serial: true
-      - id: flow-beads-sync
-        name: Flow Beads -> spec.md sync
-        entry: uv run python scripts/flow_beads_sync.py
-        language: system
-        pass_filenames: false
-        always_run: true
