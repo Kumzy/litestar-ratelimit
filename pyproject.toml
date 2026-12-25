@@ -1,7 +1,7 @@
 [project]
 name = "litestar-ratelimit"
 version = "0.1.0"
-description = "Advanced, fully-typed rate limiting plugin for Litestar with pluggable storage backends and per-layer (app/controller/handler) configuration."
+description = "Advanced, fully-typed rate limiting plugin for Litestar with several window algorithms, in-memory and Redis storage, and limits on every layer."
 readme = "README.md"
 requires-python = ">=3.11"
 license = "MIT"
@@ -16,7 +16,6 @@ keywords = [
     "asgi",
     "middleware",
     "redis",
-    "memcached",
 ]
 classifiers = [
     "Development Status :: 3 - Alpha",
@@ -31,14 +30,12 @@ classifiers = [
 ]
 dependencies = [
     "limits>=5",
-    "litestar>=2.15",
+    "litestar>=3.0.0b0",
     "typing-extensions>=4.0",
 ]
 
 [project.optional-dependencies]
 redis = ["redis>=5.0"]
-memcached = ["aiomcache>=0.8"]
-all = ["redis>=5.0", "aiomcache>=0.8"]
 
 [build-system]
 requires = ["hatchling"]
@@ -58,12 +55,17 @@ dev = [
     "bump-my-version",
     # backends under test
     "redis>=5.0",
-    "fakeredis>=2.0",
-    "aiomcache>=0.8",
+    # server for the end-to-end check
+    "uvicorn>=0.30",
+    "httpx>=0.27",
 ]
 
 [tool.uv]
 default-groups = ["dev"]
+
+# Litestar 3 is not on PyPI yet. Drop this pin once it is.
+[tool.uv.sources]
+litestar = { git = "https://github.com/litestar-org/litestar", rev = "547cb2c57eb6419c6f35c7d030b414bc649c3268" }
 
 [tool.ruff]
 line-length = 120
