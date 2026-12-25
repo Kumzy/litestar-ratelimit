@@ -2,16 +2,23 @@
 
 from __future__ import annotations
 
+import asyncio
 import time
-from typing import TYPE_CHECKING
+from contextlib import asynccontextmanager
+from importlib.resources import files
+from typing import TYPE_CHECKING, Self
 
+from litestar.exceptions import ImproperlyConfiguredException, MissingDependencyException
 from typing_extensions import override
 
 from litestar_ratelimit import _algorithms
-from litestar_ratelimit._store import Check, Outcome, Store
+from litestar_ratelimit._store import Check, Outcome, Store, StoreError
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Sequence
+    from collections.abc import AsyncIterator, Callable, Sequence
+    from types import ModuleType
+
+    from redis.asyncio import Redis
 
 _SWEEP_INTERVAL = 60e6
 
@@ -80,3 +87,105 @@ def _outcome(check: Check, state: _algorithms.State, now: float, *, allowed: boo
         replenish_after=_algorithms.wait(check, state, now, remaining + 1) if remaining < check.capacity else None,
         retry_after=_algorithms.wait(check, state, now, check.cost) if can_retry else None,
     )
+
+
+class RedisStore(Store):
+    """Keeps the state in Redis, shared by every process that uses the same database.
+
+    Each call is one atomic script, timed by the clock of the Redis server. Redis Cluster is not supported.
+    """
+
+    def __init__(self, client: Redis, *, timeout: float = 1.0, _clock: Callable[[], float] | None = None) -> None:
+        """Use an existing client, which stays yours to close.
+
+        Give it a pool with enough connections for all the calls made at once (redis-py 8 allows 100 by default): when
+        a pool is full, further calls fail.
+
+        Args:
+            client: The client to use.
+            timeout: Seconds a call may take, connecting included, before it counts as failed.
+
+        Raises:
+            MissingDependencyException: If ``redis`` is not installed.
+            ImproperlyConfiguredException: If ``client`` is a Redis Cluster client.
+        """
+        redis = _import_redis()
+        if isinstance(client, redis.asyncio.RedisCluster):
+            msg = "RedisStore does not support Redis Cluster"
+            raise ImproperlyConfiguredException(msg)
+        self._client = client
+        self._timeout = timeout
+        self._clock = _clock
+        self._owns_client = False
+        # OSError includes TimeoutError
+        self._failures: tuple[type[Exception], ...] = (redis.RedisError, OSError)
+        self._script = client.register_script(
+            files("litestar_ratelimit").joinpath("_redis.lua").read_text(encoding="utf-8")
+        )
+
+    @classmethod
+    def from_url(cls, url: str, *, timeout: float = 1.0) -> Self:
+        """Connect to ``url``, such as ``redis://localhost:6379/0``. Closing the store closes the connections.
+
+        Args:
+            url: The URL of the server, with any option that redis-py accepts.
+            timeout: Seconds a call may take, connecting included, before it counts as failed.
+
+        Raises:
+            MissingDependencyException: If ``redis`` is not installed.
+        """
+        redis = _import_redis()
+        # A full pool raises, so a burst of requests would escape the limits. Since version 8 the default is only 100.
+        store = cls(redis.asyncio.Redis.from_url(url, max_connections=2**31), timeout=timeout)
+        store._owns_client = True
+        return store
+
+    @override
+    async def apply(self, checks: Sequence[Check], *, consume: bool) -> list[Outcome]:
+        arguments: list[str | int | float] = [int(consume), self._clock() if self._clock else ""]
+        for check in checks:
+            arguments += (check.algorithm, check.amount, check.window, check.capacity, check.cost)
+        async with self._guard():
+            replies = await self._script(keys=[check.key for check in checks], args=arguments)
+        return [
+            Outcome(
+                allowed=bool(allowed),
+                remaining=remaining,
+                replenish_after=None if replenish_after is None else replenish_after / 1000,
+                retry_after=None if retry_after is None else retry_after / 1000,
+            )
+            for allowed, remaining, replenish_after, retry_after in replies
+        ]
+
+    @override
+    async def reset(self, key: str) -> None:
+        async with self._guard():
+            await self._client.delete(key)
+
+    @override
+    async def close(self) -> None:
+        if self._owns_client:
+            async with self._guard():
+                # aclose() would do the same but needs redis 5.0.1
+                await self._client.connection_pool.disconnect()
+
+    @asynccontextmanager
+    async def _guard(self) -> AsyncIterator[None]:
+        """Limit the time spent, and turn the failures of the backend into ``StoreError``."""
+        try:
+            async with asyncio.timeout(self._timeout):
+                yield
+        except self._failures as error:
+            msg = f"Redis failed: {error!r}"
+            raise StoreError(msg) from error
+
+
+def _import_redis() -> ModuleType:
+    try:
+        import redis.asyncio  # noqa: PLC0415
+    except ImportError as error:
+        exception = MissingDependencyException("redis")
+        # the default message is about the extras of Litestar
+        exception.detail = "RedisStore needs redis. Install it with `pip install 'litestar-ratelimit[redis]'`"
+        raise exception from error
+    return redis

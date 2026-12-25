@@ -1,14 +1,17 @@
 """Behaviour every store must have. The ``store`` fixture runs all of it against each backend."""
 
 import random
-from collections.abc import AsyncIterator
+import uuid
+from collections.abc import AsyncIterator, Sequence
 from dataclasses import dataclass, replace
 
 import pytest
+from redis.asyncio import Redis
+from typing_extensions import override
 
 from litestar_ratelimit._store import Check, Outcome, Store
 from litestar_ratelimit.limits import Algorithm
-from litestar_ratelimit.stores import MemoryStore
+from litestar_ratelimit.stores import MemoryStore, RedisStore
 
 ALGORITHMS: tuple[Algorithm, ...] = ("fixed-window", "moving-window", "sliding-window", "gcra")
 SECOND = 1_000_000
@@ -32,11 +35,37 @@ def clock() -> Clock:
     return Clock()
 
 
-@pytest.fixture(params=["memory"])
-async def store(clock: Clock) -> AsyncIterator[Store]:
-    store = MemoryStore(_clock=clock)
-    yield store
-    await store.close()
+class PrefixedRedisStore(RedisStore):
+    """Keeps the keys of each test apart, as the server is shared."""
+
+    prefix = ""
+
+    @override
+    async def apply(self, checks: Sequence[Check], *, consume: bool) -> list[Outcome]:
+        return await super().apply([replace(check, key=self.prefix + check.key) for check in checks], consume=consume)
+
+    @override
+    async def reset(self, key: str) -> None:
+        await super().reset(self.prefix + key)
+
+
+@pytest.fixture
+async def redis_store(clock: Clock, redis_url: str) -> AsyncIterator[Store]:
+    async with Redis.from_url(redis_url) as client:
+        store = PrefixedRedisStore(client, timeout=10, _clock=clock)
+        store.prefix = f"litestar-ratelimit-test:{uuid.uuid4()}:"
+        yield store
+        await store.close()
+        async for key in client.scan_iter(f"{store.prefix}*"):
+            await client.delete(key)
+
+
+@pytest.fixture(params=["memory", "redis"])
+def store(request: pytest.FixtureRequest, clock: Clock) -> Store:
+    if request.param == "memory":
+        return MemoryStore(_clock=clock)
+    redis_store: Store = request.getfixturevalue("redis_store")
+    return redis_store
 
 
 def make(  # noqa: PLR0913
@@ -364,6 +393,36 @@ async def test_gcra_never_exceeds_burst_plus_elapsed(
             # total <= burst + elapsed / interval, in integers
             assert (total - burst) * window * SECOND <= (clock.now - time) * amount
     assert len(hits) > 50
+
+
+@pytest.mark.parametrize("seed", range(20))
+async def test_redis_store_answers_like_the_memory_store(redis_store: Store, clock: Clock, seed: int) -> None:
+    rng = random.Random(seed)  # noqa: S311
+    memory = MemoryStore(_clock=clock)
+    limits = [
+        make(algorithm, amount, window, capacity=burst if algorithm == "gcra" else amount, key=f"{algorithm}{amount}")
+        for algorithm in ALGORITHMS
+        for amount, window, burst in RATES
+        if algorithm != "moving-window" or amount < 1000
+    ]
+    allowed = refused = 0
+    for _ in range(300):
+        clock.advance(rng.choice([0, 0.000001, rng.random(), rng.random() * 60, rng.random() * 100_000]))
+        checks = [
+            replace(limit, cost=rng.choice([0, 1, 1, rng.randint(1, limit.capacity), limit.capacity + 1]))
+            for limit in rng.sample(limits, rng.randint(1, 4))
+        ]
+        consume = rng.random() < 0.8
+        outcomes = await redis_store.apply(checks, consume=consume)
+        assert outcomes == await memory.apply(checks, consume=consume)
+        allowed += consume and all(outcome.allowed for outcome in outcomes)
+        refused += not all(outcome.allowed for outcome in outcomes)
+        if rng.random() < 0.05:
+            key = rng.choice(limits).key
+            await redis_store.reset(key)
+            await memory.reset(key)
+    assert allowed > 50
+    assert refused > 50
 
 
 async def test_memory_store_sweeps_expired_entries_at_most_once_a_minute(clock: Clock) -> None:

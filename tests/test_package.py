@@ -13,6 +13,7 @@ def test_public_api_is_exactly_these_names() -> None:
         "Limits",
         "MemoryStore",
         "RateLimit",
+        "RedisStore",
         "__version__",
         "remote_address",
     )
