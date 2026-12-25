@@ -11,6 +11,15 @@ Rate limiting for [Litestar](https://litestar.dev) 3: four algorithms, limits on
 
 > Litestar 3 has not been released yet. Until it is, this package only works with Litestar's `main` branch.
 
+## Install
+
+```
+pip install "litestar @ git+https://github.com/litestar-org/litestar@547cb2c57eb6419c6f35c7d030b414bc649c3268"
+pip install litestar-ratelimit  # once published; until then, install it from its repository
+```
+
+This is the Litestar commit the package is tested with.
+
 ## Quick start
 
 ```python
@@ -87,7 +96,7 @@ App-level limits also apply to the OpenAPI pages and static files. Exempt those 
 
 | Algorithm | Good for | Trade-off |
 |---|---|---|
-| `"sliding-window"` (default) | Most APIs | An estimate: if a client sends all its requests at the end of one window, up to almost twice the limit can fit in the time of one window |
+| `"sliding-window"` (default) | Most APIs | An estimate: if a client sends all its requests at the end of one window, up to almost twice the limit can fit in the time of one window. For small limits, `Retry-After` can exceed the window |
 | `"moving-window"` | Strict, small limits such as login attempts | Exact, but stores one entry per request; avoid it for limits in the tens of thousands |
 | `"fixed-window"` | Simple quotas | Cheapest; allows twice the limit around the end of a window |
 | `"gcra"` | Smooth traffic with controlled bursts | A steady rate plus up to `burst` requests at once |
@@ -131,6 +140,7 @@ limits = Limits(
 
 - **After (default):** `request.user` is available, but requests that fail authentication never reach the limit.
 - **`before_auth=True`:** every request counts, but `request.user` is not available, and using it gives a `500`.
+  The plugin's own `key` and `skip` also run at that point: if they use `request.user`, give the limit its own, such as `key=remote_address`.
 
 This concerns authentication set up on the app. **List `RateLimitPlugin` last**, after any plugin that adds authentication. Litestar's
 JWT authentication skips `HEAD` requests by default, and any path you exclude, such as `/login`. There, a limit that uses `request.user` gives a `500`: use `Limits(..., replace=True)`, or a `skip`.
@@ -196,6 +206,9 @@ async def login(data: JSONBody[Login], limiter: TypeDependency[RateLimiter]) -> 
 
 app = Litestar(route_handlers=[login], plugins=[RateLimitPlugin()])
 ```
+
+- **Without a `scope`, every use of the same rate shares one counter**, unlike limits on routes. Give each purpose its own scope.
+- The `key`, `cost` and `skip` of a `RateLimit` are ignored here: pass the identity and the cost to `hit`.
 
 Attempts sent at the same moment can all pass `peek` before any is counted. For a hard cap, call `hit` first and `reset` on success.
 

@@ -11,7 +11,7 @@ from litestar.middleware import ASGIMiddleware
 from typing_extensions import override
 
 from litestar_ratelimit._engine import Hit
-from litestar_ratelimit._headers import rate_limit_headers, retry_after
+from litestar_ratelimit._headers import rate_limit_headers
 from litestar_ratelimit.exceptions import RateLimitExceededException
 from litestar_ratelimit.limits import Limits
 
@@ -65,9 +65,7 @@ class RateLimitMiddleware(ASGIMiddleware):
 
         refused = [decision for decision in decisions if not decision.allowed]
         if refused:
-            headers = rate_limit_headers(decisions) if self._headers else {}
-            if (wait := retry_after(refused)) is not None:
-                headers["Retry-After"] = wait
+            headers = rate_limit_headers(decisions) if self._headers else None
             raise RateLimitExceededException(refused, headers=headers)
         await next_app(scope, receive, _add_headers(send, decisions) if self._headers else send)
 

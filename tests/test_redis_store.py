@@ -344,3 +344,9 @@ def test_missing_redis_names_the_extra(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_importing_the_package_does_not_need_redis() -> None:
     code = "import sys; sys.modules['redis'] = None; import litestar_ratelimit; litestar_ratelimit.MemoryStore()"
     subprocess.run([sys.executable, "-c", code], check=True)  # noqa: S603
+
+
+@pytest.mark.parametrize("timeout", [0, -1.0, float("nan")])
+def test_a_timeout_that_always_fails_is_rejected(timeout: float) -> None:
+    with pytest.raises(ImproperlyConfiguredException, match="timeout"):
+        RedisStore.from_url("redis://localhost", timeout=timeout)

@@ -82,9 +82,12 @@ def test_a_second_plugin_fails_at_startup() -> None:
         Litestar([index], plugins=[RateLimitPlugin(), RateLimitPlugin()])
 
 
-@pytest.mark.parametrize("options", [{"algorithm": "nope"}, {"on_store_error": "nope"}, {"secret": "short"}])
-def test_bad_options_fail_at_startup(options: dict[str, Any]) -> None:
-    with pytest.raises(ImproperlyConfiguredException):
+@pytest.mark.parametrize(
+    ("option", "value"), [("algorithm", "token-bucket"), ("on_store_error", "Deny"), ("secret", "short")]
+)
+def test_bad_options_fail_at_startup(option: str, value: str) -> None:
+    options: dict[str, Any] = {option: value}
+    with pytest.raises(ImproperlyConfiguredException, match=option):
         RateLimitPlugin(**options)
 
 

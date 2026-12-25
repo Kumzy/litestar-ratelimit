@@ -110,11 +110,15 @@ class RedisStore(Store):
 
         Raises:
             MissingDependencyException: If ``redis`` is not installed.
-            ImproperlyConfiguredException: If ``client`` is a Redis Cluster client.
+            ImproperlyConfiguredException: If ``client`` is a Redis Cluster client, or ``timeout`` is not positive.
         """
         redis = _import_redis()
         if isinstance(client, redis.asyncio.RedisCluster):
             msg = "RedisStore does not support Redis Cluster"
+            raise ImproperlyConfiguredException(msg)
+        # every call would fail, and by default be let through
+        if not timeout > 0:
+            msg = f"timeout must be positive, not {timeout!r}"
             raise ImproperlyConfiguredException(msg)
         self._client = client
         self._timeout = timeout
@@ -139,6 +143,7 @@ class RedisStore(Store):
 
         Raises:
             MissingDependencyException: If ``redis`` is not installed.
+            ImproperlyConfiguredException: If ``timeout`` is not positive.
         """
         redis = _import_redis()
         store = cls(redis.asyncio.Redis.from_url(url), timeout=timeout)

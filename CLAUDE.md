@@ -23,7 +23,7 @@ make check     # lint + pyrefly + test (run before committing)
 ## Working agreements
 
 - **Fully typed**: pyrefly strict preset; ship `py.typed`; avoid `Any` in public APIs.
-- **TDD**: write tests before implementation; keep ≥80% coverage.
+- **TDD**: write tests before implementation; keep ≥95% coverage.
 - **Task memory**: tracked in Beads (`bd`, local-only/stealth). Use `bd ready` and `/flow:flow-status`.
 - **Minimal, targeted changes**; document tech-stack changes in `.agents/tech-stack.md` *before* implementing.
 - Prefer the repo's real commands (`make ...`) over ad hoc invocations.

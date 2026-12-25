@@ -6,6 +6,8 @@ from typing import TYPE_CHECKING
 
 from litestar.exceptions import TooManyRequestsException
 
+from litestar_ratelimit._headers import retry_after
+
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
@@ -17,7 +19,7 @@ class RateLimitExceededException(TooManyRequestsException):
 
     Args:
         decisions: The decisions of the limits that refused.
-        headers: Headers of the response.
+        headers: Headers of the response, besides ``Retry-After``, which comes from the decisions.
     """
 
     decisions: tuple[Decision, ...]
@@ -25,5 +27,9 @@ class RateLimitExceededException(TooManyRequestsException):
 
     def __init__(self, decisions: Sequence[Decision], *, headers: dict[str, str] | None = None) -> None:
         rates = ", ".join(decision.rate for decision in decisions)
-        super().__init__(detail=f"Rate limit exceeded: {rates}", headers=headers)
+        wait = retry_after(decisions)
+        super().__init__(
+            detail=f"Rate limit exceeded: {rates}",
+            headers={**(headers or {}), **({} if wait is None else {"Retry-After": wait})},
+        )
         self.decisions = tuple(decisions)

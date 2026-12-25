@@ -67,10 +67,12 @@ class Engine:
         secret: str | bytes | None = None,
         enabled: bool = True,
     ) -> None:
-        for value, choices in ((algorithm, get_args(Algorithm)), (on_store_error, get_args(OnStoreError))):
-            if value not in choices:
-                msg = f"expected one of {choices}, not {value!r}"
-                raise ImproperlyConfiguredException(msg)
+        if algorithm not in get_args(Algorithm):
+            msg = f"unknown algorithm: {algorithm!r}"
+            raise ImproperlyConfiguredException(msg)
+        if on_store_error not in get_args(OnStoreError):
+            msg = f"on_store_error must be 'allow' or 'deny', not {on_store_error!r}"
+            raise ImproperlyConfiguredException(msg)
         self.store = store
         self.enabled = enabled
         self._algorithm: Algorithm = algorithm

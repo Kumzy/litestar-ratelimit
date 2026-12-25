@@ -135,3 +135,19 @@ project-excludes = ["**/scripts/"]
 python-version = "3.11"
 preset = "strict"
 permissive-ignores = true
+
+[tool.bumpversion]
+current_version = "0.1.0"
+commit = true
+tag = true
+pre_commit_hooks = ["uv lock", "git add uv.lock"]
+
+[[tool.bumpversion.files]]
+filename = "pyproject.toml"
+search = 'version = "{current_version}"\ndescription'
+replace = 'version = "{new_version}"\ndescription'
+
+[[tool.bumpversion.files]]
+filename = "src/litestar_ratelimit/__init__.py"
+search = '__version__ = "{current_version}"'
+replace = '__version__ = "{new_version}"'

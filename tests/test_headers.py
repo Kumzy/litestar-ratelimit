@@ -40,10 +40,6 @@ def test_several_limits_keep_their_order() -> None:
     }
 
 
-def test_no_limits_give_no_headers() -> None:
-    assert rate_limit_headers([]) == {}
-
-
 def test_no_effective_window_at_full_quota() -> None:
     headers = rate_limit_headers([decision(remaining=5, replenish_after=None)])
     assert headers["RateLimit"] == '"5/minute";a=5'

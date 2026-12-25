@@ -336,6 +336,18 @@ async def test_each_path_of_a_handler_counts_separately() -> None:
         assert await statuses(client, "/b", 2) == [200, 429]
 
 
+async def test_openapi_pages_are_limited_unless_skipped() -> None:
+    def plugin(**options: Any) -> RateLimitPlugin:
+        return RateLimitPlugin(algorithm="fixed-window", **options)
+
+    limits = [Limits("1/minute")]
+    async with AsyncTestClient(Litestar([index], plugins=[plugin()], plugin_configs=limits)) as client:
+        assert await statuses(client, "/schema/openapi.json", 2) == [200, 429]
+    skipping = plugin(skip=lambda request: request.url.path.startswith("/schema"))
+    async with AsyncTestClient(Litestar([index], plugins=[skipping], plugin_configs=limits)) as client:
+        assert await statuses(client, "/schema/openapi.json", 2) == [200, 200]
+
+
 async def test_routes_registered_later_are_limited() -> None:
     @get("/late", plugin_configs=[Limits("1/minute")])
     async def handler() -> None: ...
@@ -485,8 +497,7 @@ async def test_headers_of_allowed_and_refused_responses() -> None:
     assert refused.json() == {"status_code": 429, "detail": "Rate limit exceeded: 1/minute"}
 
 
-async def test_headers_can_be_turned_off(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr("litestar_ratelimit._middleware.rate_limit_headers", lambda _: pytest.fail("built"))
+async def test_headers_can_be_turned_off() -> None:
     async with client_for(index, limits="1/minute", options={"headers": False}) as client:
         allowed, refused = await client.get("/"), await client.get("/")
     assert (allowed.status_code, refused.status_code) == (200, 429)

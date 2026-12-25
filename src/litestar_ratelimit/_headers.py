@@ -14,9 +14,7 @@ if TYPE_CHECKING:
 
 
 def rate_limit_headers(decisions: Sequence[Decision]) -> dict[str, str]:
-    """Return ``RateLimit-Policy`` and ``RateLimit``, with one entry per decision, or nothing without decisions."""
-    if not decisions:
-        return {}
+    """Return ``RateLimit-Policy`` and ``RateLimit``, with one entry per decision."""
     policies: list[str] = []
     states: list[str] = []
     for decision in decisions:

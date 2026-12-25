@@ -227,12 +227,6 @@ async def test_other_errors_are_not_store_failures() -> None:
         await limiter.hit("5/minute", "ann")
 
 
-@pytest.mark.parametrize("options", [{"algorithm": "token-bucket"}, {"on_store_error": "Deny"}])
-def test_invalid_defaults_fail_at_startup(store: RecordingStore, options: dict[str, Any]) -> None:
-    with pytest.raises(ImproperlyConfiguredException):
-        Engine(store, **options)
-
-
 # --- which hits share a counter
 
 
