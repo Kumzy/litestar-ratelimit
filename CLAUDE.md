@@ -2,9 +2,9 @@
 
 Fully-typed rate-limiting **plugin for Litestar 3**: several algorithms, limits on every layer, and storage in memory or Redis.
 
-- **Usage** → `README.md`
+- **Usage** → `docs/` (Sphinx, published on GitHub Pages); its examples in `docs/examples/` are tested
 - **Design and decisions** → `docs/superpowers/specs/2026-12-25-ratelimit-engine-design.md`
-- **Postponed features** → `docs/roadmap.md`
+- **Postponed features** → `docs/roadmap.rst`
 
 ## Essential commands
 
@@ -14,6 +14,7 @@ make test      # run pytest
 make lint      # ruff check --fix + format
 make check     # lint + pyrefly + test (run before committing)
 make coverage  # tests with the coverage gate
+make docs      # build the documentation
 ```
 
 ## Working agreements

@@ -23,7 +23,7 @@ workers. Flask-Limiter is the model for features. It targets Litestar v3 only an
 
 Litestar v2, WebSockets, ASGI mounts, Memcached, MongoDB, Redis Cluster, meta limits, a CLI, memory fallback,
 `on_breach` (use Litestar exception handlers), `deduct_when` (use the injected limiter), legacy
-`X-RateLimit-*` headers, trusting `X-Forwarded-For` (use the server's proxy support), a documentation site and CI. `docs/roadmap.md` keeps the deferred features.
+`X-RateLimit-*` headers, trusting `X-Forwarded-For` (use the server's proxy support), a documentation site and CI. `docs/roadmap.rst` keeps the deferred features.
 
 ## Anti-goals
 

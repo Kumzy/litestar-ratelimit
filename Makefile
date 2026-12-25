@@ -89,6 +89,11 @@ coverage:                                           ## Run tests with coverage
 	@uv run coverage html
 	@echo "$(OK) Coverage report: htmlcov/index.html"
 
+.PHONY: docs
+docs:                                               ## Build the documentation
+	@uv run --group docs sphinx-build -W --keep-going -b html docs docs/_build/html
+	@echo "$(OK) Documentation: docs/_build/html/index.html"
+
 .PHONY: check
 check: lint pyrefly test                            ## Run all quality checks
 
