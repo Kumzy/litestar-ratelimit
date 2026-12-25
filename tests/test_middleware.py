@@ -12,7 +12,7 @@ from litestar import websocket as websocket_handler
 from litestar.connection import ASGIConnection
 from litestar.di import TypeDependency
 from litestar.enums import HttpMethod
-from litestar.exceptions import HTTPException
+from litestar.exceptions import HTTPException, LitestarWarning
 from litestar.params import FromPath
 from litestar.response import Redirect
 from litestar.security.jwt import JWTAuth, Token
@@ -341,7 +341,8 @@ async def test_routes_registered_later_are_limited() -> None:
     async def handler() -> None: ...
 
     client = client_for()
-    client.app.register(handler)
+    with pytest.warns(LitestarWarning, match="discouraged"):
+        client.app.register(handler)
     async with client:
         assert await statuses(client, "/late", 2) == [200, 429]
 
