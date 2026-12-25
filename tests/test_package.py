@@ -10,10 +10,18 @@ def test_version_is_exposed() -> None:
 def test_public_api_is_exactly_these_names() -> None:
     assert litestar_ratelimit.__all__ == (
         "Algorithm",
+        "CostFunc",
+        "Decision",
+        "KeyFunc",
         "Limits",
         "MemoryStore",
+        "OnStoreError",
+        "RateFunc",
         "RateLimit",
+        "RateLimitExceededException",
+        "RateLimiter",
         "RedisStore",
+        "SkipFunc",
         "__version__",
         "remote_address",
     )

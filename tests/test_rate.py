@@ -16,6 +16,7 @@ from litestar_ratelimit._rate import Rate, parse_rate, split_rates
         ("10per2hours", Rate(10, 7200)),
         ("  5 PER Minute  ", Rate(5, 60)),
         ("1/30 days", Rate(1, 2_592_000)),
+        ("1000000000/366 days", Rate(1_000_000_000, 31_622_400)),
     ],
 )
 def test_parse_rate(text: str, rate: Rate) -> None:
@@ -43,6 +44,9 @@ def test_parse_rate(text: str, rate: Rate) -> None:
         "5/second;100/day",
         "10/\u017fecond",
         "\u0661/minute",
+        "1000000001/minute",
+        "1/367 days",
+        "1/53 weeks",
     ],
 )
 def test_parse_rate_rejects(text: str) -> None:

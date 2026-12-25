@@ -76,6 +76,17 @@ def test_rate_limit_is_frozen_and_takes_options_by_keyword() -> None:
         lambda: RateLimit("10/minute", algorithm="fixed-window", burst=20),
         lambda: RateLimit("10/minute", algorithm="sliding-window", burst=20),
         lambda: RateLimit("10/minute", algorithm="moving-window", burst=20),
+        lambda: RateLimit("10/minute", burst=True),
+        lambda: RateLimit("10/minute", burst=2.5),  # pyrefly: ignore
+        lambda: RateLimit("10/minute", burst="20"),  # pyrefly: ignore
+        lambda: RateLimit("10/minute", burst=1_000_000_001),
+        lambda: RateLimit("10/minute", cost=True),
+        lambda: RateLimit("10/minute", cost=1.5),  # pyrefly: ignore
+        lambda: RateLimit("10/minute", cost="1"),  # pyrefly: ignore
+        lambda: RateLimit("10/minute", cost=None),  # pyrefly: ignore
+        lambda: RateLimit(plan_rate, cost=1_000_000_001),
+        lambda: RateLimit("1000000001/minute"),
+        lambda: RateLimit("1/367 days"),
     ],
 )
 def test_invalid_rate_limit_fails_on_creation(build: Callable[[], RateLimit]) -> None:
@@ -89,14 +100,17 @@ def test_invalid_rate_limit_fails_on_creation(build: Callable[[], RateLimit]) ->
         lambda: RateLimit("10/minute", cost=0),
         lambda: RateLimit("10/minute", cost=10),
         lambda: RateLimit("10/minute", algorithm="gcra", burst=20, cost=15),
-        # the plugin's default algorithm may be GCRA, which only the plugin knows
-        lambda: RateLimit("10/minute", burst=20),
+        lambda: RateLimit("10/minute", burst=1_000_000_000),
         lambda: RateLimit(plan_rate, cost=1000),
         lambda: RateLimit("10/minute", cost=lambda _: 1000),
     ],
 )
 def test_valid_rate_limit(build: Callable[[], RateLimit]) -> None:
     assert build().name
+
+
+def test_burst_implies_gcra() -> None:
+    assert RateLimit("10/minute", burst=20).algorithm == "gcra"
 
 
 def test_strings_become_one_limit_per_rate() -> None:

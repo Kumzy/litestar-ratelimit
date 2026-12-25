@@ -11,7 +11,7 @@ from litestar.exceptions import ImproperlyConfiguredException
 from litestar.plugins.base import PluginConfig
 from typing_extensions import override
 
-from litestar_ratelimit._rate import parse_rate, split_rates
+from litestar_ratelimit._rate import MAX_AMOUNT, parse_rate, split_rates
 
 Algorithm: TypeAlias = Literal["fixed-window", "moving-window", "sliding-window", "gcra"]
 OnStoreError: TypeAlias = Literal["allow", "deny"]
@@ -36,7 +36,7 @@ class RateLimit:
         key: Returns the client identity. Defaults to the plugin's ``key``.
         scope: Routes using the same scope, name, rate and algorithm share one counter. Defaults to the route.
         cost: Units one request consumes, or a callable returning them.
-        algorithm: Defaults to the plugin's ``algorithm``.
+        algorithm: Defaults to ``"gcra"`` if ``burst`` is set, else to the plugin's ``algorithm``.
         burst: Capacity, for GCRA only. Defaults to the rate's amount.
         skip: Returns true when this limit does not apply to the request.
         before_auth: Enforce before app-level authentication.
@@ -67,8 +67,9 @@ class RateLimit:
         if self.burst is not None:
             if self.algorithm not in (None, "gcra"):
                 _fail(f"burst requires the gcra algorithm, not {self.algorithm!r}")
-            if self.burst < 1:
-                _fail("burst must be at least 1")
+            if not _is_int(self.burst) or not 1 <= self.burst <= MAX_AMOUNT:
+                _fail(f"burst must be an integer from 1 to {MAX_AMOUNT}, not {self.burst!r}")
+            object.__setattr__(self, "algorithm", "gcra")
 
         if isinstance(self.rate, str):
             try:
@@ -78,7 +79,7 @@ class RateLimit:
             self._check_cost(self.burst or amount)
             default_name = self.rate.strip()
         else:
-            self._check_cost(self.burst)
+            self._check_cost(self.burst or MAX_AMOUNT)
             default_name = getattr(self.rate, "__name__", "")
 
         name = self.name or default_name
@@ -89,13 +90,13 @@ class RateLimit:
             _fail(f"name must be printable ASCII: {name!r}")
         object.__setattr__(self, "name", name)
 
-    def _check_cost(self, capacity: int | None) -> None:
-        """Check a static cost; ``capacity`` is ``None`` when only the request can tell it."""
-        if not isinstance(self.cost, int):
+    def _check_cost(self, capacity: int) -> None:
+        """Check a static cost against the capacity, or the most it can be if only the request can tell."""
+        if callable(self.cost):
             return
-        if self.cost < 0:
-            _fail("cost must not be negative")
-        if capacity is not None and self.cost > capacity:
+        if not _is_int(self.cost) or self.cost < 0:
+            _fail(f"cost must be a callable or an integer of at least 0, not {self.cost!r}")
+        if self.cost > capacity:
             _fail(f"cost {self.cost} can never pass a capacity of {capacity}")
 
 
@@ -161,6 +162,10 @@ class Limits(PluginConfig):
         # a dict keeps the position of a key that is assigned again
         by_name = {limit.name.casefold(): limit for limit in (*outer.limits, *self.limits)}
         return type(self)(*by_name.values(), replace=outer.replace)
+
+
+def _is_int(value: object) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool)
 
 
 def _fail(message: str) -> NoReturn:
