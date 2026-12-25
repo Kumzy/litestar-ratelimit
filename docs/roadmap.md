@@ -15,3 +15,4 @@ Features deliberately left out of the first version, and why.
 | Memory fallback | Limits in memory while Redis is down | Limits silently become per process |
 | CI and documentation site | Automated checks and hosted docs | Needed before the first public release |
 | Trusted proxy key | Client IP from `X-Forwarded-For`, trusting only given networks | Servers already do this (uvicorn, hypercorn); easy to get dangerously wrong |
+| `litestar-security` adapter | Use our Redis store as the limiter of its account routes, which must be atomic across workers | Version 0.13.0 cannot be imported on Litestar 3 |

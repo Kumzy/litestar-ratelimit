@@ -122,7 +122,7 @@ source = ["src/litestar_ratelimit"]
 omit = ["*/tests/*"]
 
 [tool.coverage.report]
-fail_under = 80
+fail_under = 95
 exclude_lines = [
     "if TYPE_CHECKING:",
     "pragma: no cover",

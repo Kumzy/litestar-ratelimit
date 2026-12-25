@@ -92,7 +92,7 @@ Limits(
 | `scope` | Shares the counter between routes using the same scope, name, rate and algorithm | method + path template |
 | `cost` | Integer or callable | `1` |
 | `algorithm` | `"fixed-window"`, `"moving-window"`, `"sliding-window"`, `"gcra"` | plugin's `algorithm` |
-| `burst` | Capacity, GCRA only | the rate's amount |
+| `burst` | Capacity, GCRA only; selects GCRA when no `algorithm` is given | the rate's amount |
 | `skip` | Callable; true means this limit does not apply | none |
 | `before_auth` | Enforce before app-level authentication | `False` |
 | `on_store_error` | `"allow"` or `"deny"` | plugin's `on_store_error` |
@@ -182,7 +182,8 @@ Time is in microseconds. `n` is the amount, `w` the window, `c` the cost.
 - **Sliding window counter:** two counters on windows aligned to the clock; estimate
   `previous * (1 - elapsed / w) + current`. Retry is solved from this formula, including the case where the current
   window must first become the previous one.
-- **GCRA:** one theoretical arrival time, interval `w / n`, capacity `burst`.
+- **GCRA:** a time and a backlog, equivalent to one theoretical arrival time but without its rounding drift; interval `w / n`,
+  capacity `burst`.
 
 `remaining` is the floor of what is left, never negative. `replenish_after` is the retry time for a cost of
 `remaining + 1`, so one solver per algorithm serves both and `retry_after` is never shorter than it.
@@ -197,7 +198,7 @@ If any check refuses, other decisions report their state without consumption.
 Expired entries are swept at most once a minute. State is per process, which the README states plainly.
 
 **Redis:** one Lua script implements all four, reads Redis `TIME`, evaluates every check, then writes only if all pass.
-Every key gets an expiry. Standalone and Sentinel are supported; Cluster is not, because one script's keys must share a slot.
+Every key gets an expiry. At most 50 calls run at once per store, so a burst cannot exhaust connections and fail open. Standalone and Sentinel are supported; Cluster is not, because one script's keys must share a slot.
 
 ## Headers
 
@@ -229,7 +230,7 @@ src/litestar_ratelimit/
 ```
 
 Everything public is exported from `__init__`; private modules may change at any time. The exact placement of shared
-types is the builder's choice if import cycles require it. Runtime dependency: `litestar`. Extra: `redis`.
+types is the builder's choice if import cycles require it. Runtime dependencies: `litestar` and `typing-extensions` (for `override` on Python 3.11). Extra: `redis`.
 `limits`, `aiomcache`, `fakeredis` and the memcached extra are removed.
 
 ## Existing code
