@@ -67,3 +67,12 @@ async def test_custom_response() -> None:
         response = [await client.get("/") for _ in range(3)][-1]
         assert (response.status_code, response.json()) == (429, {"error": "slow down", "limits": ["2/minute"]})
         assert int(response.headers["Retry-After"]) > 0
+
+
+async def test_several_limits() -> None:
+    async with AsyncTestClient(load("several_limits")["app"]) as client:
+        responses = [await client.get("/export") for _ in range(4)]
+        assert [response.status_code for response in responses] == [200, 200, 200, 429]
+        # the refused request used nothing of the other limit
+        assert '"3/minute";a=0' in responses[-1].headers["RateLimit"]
+        assert '"5/day";a=2' in responses[-1].headers["RateLimit"]

@@ -1,6 +1,14 @@
 Limits and layers
 =================
 
+Several limits on one handler
+-----------------------------
+
+A handler can have any number of limits, each with its own window, algorithm and key. A request must pass all of them, and
+uses no quota if one refuses it:
+
+.. literalinclude:: examples/several_limits.py
+
 How layers merge
 ----------------
 
