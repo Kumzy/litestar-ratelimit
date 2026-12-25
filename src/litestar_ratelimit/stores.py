@@ -174,6 +174,8 @@ class RedisStore(Store):
 
     @override
     async def close(self) -> None:
+        # it belongs to an event loop, and an app can be started again on another one
+        self._places = asyncio.Semaphore(_MAX_CONCURRENT_CALLS)
         if self._owns_client:
             # does not wait for the calls in progress
             async with self._guard():

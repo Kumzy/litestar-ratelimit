@@ -350,3 +350,16 @@ def test_importing_the_package_does_not_need_redis() -> None:
 def test_a_timeout_that_always_fails_is_rejected(timeout: float) -> None:
     with pytest.raises(ImproperlyConfiguredException, match="timeout"):
         RedisStore.from_url("redis://localhost", timeout=timeout)
+
+
+def test_a_closed_store_can_be_used_on_another_event_loop(redis_url: str) -> None:
+    store = RedisStore.from_url(redis_url, timeout=10)
+    check = Check(f"litestar-ratelimit-{uuid.uuid4()}", "gcra", 5, 1, 5, 0)
+
+    async def lifespan() -> None:
+        # more than run at once, as the semaphore binds to the loop when a call has to wait
+        await asyncio.gather(*(store.apply([check], consume=True) for _ in range(3 * _MAX_CONCURRENT_CALLS)))
+        await store.close()
+
+    asyncio.run(lifespan())
+    asyncio.run(lifespan())

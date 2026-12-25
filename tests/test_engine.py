@@ -202,13 +202,16 @@ async def test_the_engine_signals_an_allowed_failure() -> None:
 @pytest.mark.parametrize(
     ("default", "own"), [("deny", None), ("allow", "deny")], ids=["plugin-wide", "limit overrides plugin"]
 )
-async def test_a_store_failure_is_denied(default: Any, own: Any) -> None:
+async def test_a_store_failure_is_denied_and_logged(caplog: pytest.LogCaptureFixture, default: Any, own: Any) -> None:
     limiter = RateLimiter(failing(on_store_error=default))
     limit = RateLimit("5/minute", on_store_error=own)
     calls: list[Callable[..., Awaitable[object]]] = [limiter.hit, limiter.peek, limiter.reset]
     for call in calls:
         with pytest.raises(ServiceUnavailableException):
-            await call(limit, "ann")
+            await call(limit, "secret-identity")
+    assert [record.levelname for record in caplog.records] == ["ERROR"] * 3
+    assert "refused" in caplog.text
+    assert "secret-identity" not in caplog.text
 
 
 async def test_a_limit_can_allow_when_the_plugin_denies() -> None:

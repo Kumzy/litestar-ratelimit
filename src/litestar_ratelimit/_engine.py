@@ -144,7 +144,8 @@ class Engine:
         return Check(key, algorithm, rate.amount, rate.window, hit.capacity, hit.cost)
 
     def _handle_failure(self, hits: Sequence[Hit], error: StoreError) -> None:
-        """Log the failure, or raise if any limit denies."""
+        """Log the failure, and raise if any limit denies."""
         if any((hit.limit.on_store_error or self._on_store_error) == "deny" for hit in hits):
+            _logger.error("The rate limit store failed, so the request was refused: %s", error)
             raise ServiceUnavailableException from error
         _logger.error("The rate limit store failed, so the limits were not applied: %s", error)

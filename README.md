@@ -2,7 +2,8 @@
 
 Rate limiting for [Litestar](https://litestar.dev) 3: four algorithms, limits on every layer, and storage in memory or Redis.
 
-- **Several limits at once.** All are checked before any is consumed, so a refused request uses no quota.
+- **Several limits at once.** All are checked before any is consumed, so a refused request uses no quota (limits before and after
+  authentication are checked separately).
 - **Limits on the app, routers, controllers and handlers**, merged by name as Litestar merges `dependencies`.
 - **Correct across workers.** With Redis, each check is one atomic script and one round trip.
 - **Before or after authentication**, chosen per limit.
@@ -49,7 +50,8 @@ app = Litestar(
 )
 ```
 
-By default, each limit counts per client IP and per route. A request over the limit gets a `429`:
+By default, each limit counts per client IP and per route. Each method and path of a handler counts on its own; give the limit a
+`scope` to count them together. When the only limit of a route is `5/minute`, a request over it gets:
 
 ```
 HTTP/1.1 429 Too Many Requests
@@ -139,7 +141,7 @@ limits = Limits(
 ### Before or after authentication
 
 - **After (default):** `request.user` is available, but requests that fail authentication never reach the limit.
-- **`before_auth=True`:** every request counts, but `request.user` is not available, and using it gives a `500`.
+- **`before_auth=True`:** every request that reaches a route counts, except `OPTIONS`, but `request.user` is not available, and using it gives a `500`.
   The plugin's own `key` and `skip` also run at that point: if they use `request.user`, give the limit its own, such as `key=remote_address`.
 
 This concerns authentication set up on the app. **List `RateLimitPlugin` last**, after any plugin that adds authentication. Litestar's
@@ -163,11 +165,12 @@ plugin = RateLimitPlugin(
 ```
 
 - **Use Redis as soon as you have more than one worker.** `MemoryStore`, the default, counts separately in each process.
-- **If Redis fails or is too slow**, `on_store_error="allow"` (default) lets requests through and logs an error; `"deny"` responds `503`. It can
+- **If Redis fails or is too slow**, `on_store_error="allow"` (default) lets requests through and `"deny"` responds `503`. Both log an error. It can
   also be set on one `RateLimit`.
 - **Your own client:** `RedisStore(client)` leaves closing it to you. The store uses up to 50 connections at once, so a shared pool needs that
   many on top of your own use.
 - **Identities are hashed** before being stored. Without `secret`, someone who can read Redis could still check whether a given IP or email is in it.
+- **Several apps on one Redis database** need different prefixes, `RateLimitPlugin(prefix="shop")`, or they may share counters.
 - Redis Cluster is not supported.
 
 ## Using the limiter in your code
