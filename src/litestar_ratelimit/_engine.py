@@ -141,7 +141,8 @@ class Engine:
             (*scope, name, str(rate.amount), str(rate.window), str(hit.capacity), hit.identity),
             secret=self._secret,
         )
-        return Check(key, algorithm, rate.amount, rate.window, hit.capacity, hit.cost)
+        # plain integers, because redis-py sends the repr of a subclass such as IntEnum, which is not a number
+        return Check(key, algorithm, rate.amount, rate.window, int(hit.capacity), int(hit.cost))
 
     def _handle_failure(self, hits: Sequence[Hit], error: StoreError) -> None:
         """Log the failure, and raise if any limit denies."""

@@ -8,6 +8,7 @@ import uuid
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from dataclasses import replace
+from enum import IntEnum
 from typing import Any
 from urllib.parse import urlsplit
 
@@ -17,6 +18,8 @@ from redis.asyncio import Redis, RedisCluster
 from redis.exceptions import RedisError
 from typing_extensions import override
 
+from litestar_ratelimit import RateLimit, RateLimiter
+from litestar_ratelimit._engine import Engine
 from litestar_ratelimit._store import Check, Outcome, StoreError
 from litestar_ratelimit.limits import Algorithm
 from litestar_ratelimit.stores import _MAX_CONCURRENT_CALLS, RedisStore
@@ -211,6 +214,18 @@ async def test_large_costs(client: Redis, prefix: str) -> None:
     (outcome,) = await store.apply([check], consume=True)
     assert (outcome.allowed, outcome.remaining) == (True, 1)
     assert await client.llen(prefix) == 19_999
+
+
+async def test_enum_members_are_sent_as_numbers(client: Redis, prefix: str) -> None:
+    class Units(IntEnum):
+        BURST = 5
+        COST = 3
+
+    limiter = RateLimiter(Engine(RedisStore(client, timeout=10), prefix=prefix))
+    limit = RateLimit("10/day", burst=Units.BURST)
+    # a failure of the store would allow both and report the full quota
+    decisions = [await limiter.hit(limit, "ann", cost=Units.COST) for _ in range(2)]
+    assert [(decision.allowed, decision.remaining) for decision in decisions] == [(True, 2), (False, 2)]
 
 
 async def test_refused_connection_is_a_store_error() -> None:
