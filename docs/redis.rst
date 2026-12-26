@@ -6,7 +6,9 @@ one worker:
 
 .. code-block:: console
 
-   $ pip install "litestar-ratelimit[redis]"
+   $ pip install "litestar-ratelimit[redis] @ git+https://github.com/Kumzy/litestar-ratelimit"
+
+The package is not on PyPI yet, so always give the URL of its repository.
 
 .. literalinclude:: examples/redis_store.py
 

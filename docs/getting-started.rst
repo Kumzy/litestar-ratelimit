@@ -7,14 +7,14 @@ Install
 .. note::
 
    Litestar 3 has not been released yet. Until it is, install the commit of its ``main`` branch that this package is
-   tested with, and this package from its repository.
+   tested with. This package is not on PyPI yet: install it from its repository, never by its name alone.
 
 .. code-block:: console
 
    $ pip install "litestar @ git+https://github.com/litestar-org/litestar@547cb2c57eb6419c6f35c7d030b414bc649c3268"
    $ pip install "litestar-ratelimit @ git+https://github.com/Kumzy/litestar-ratelimit"
 
-To use Redis, install ``litestar-ratelimit[redis]`` instead.
+To use Redis, install it with the ``redis`` extra, as shown in :doc:`redis`.
 
 First limits
 ------------

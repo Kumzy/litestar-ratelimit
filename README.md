@@ -16,10 +16,11 @@ Rate limiting for [Litestar](https://litestar.dev) 3: four algorithms, limits on
 
 ```
 pip install "litestar @ git+https://github.com/litestar-org/litestar@547cb2c57eb6419c6f35c7d030b414bc649c3268"
-pip install litestar-ratelimit  # once published; until then, install it from its repository
+pip install "litestar-ratelimit @ git+https://github.com/Kumzy/litestar-ratelimit"
 ```
 
-This is the Litestar commit the package is tested with.
+This is the Litestar commit the package is tested with. The package is not on PyPI yet: install it from its repository, never
+by its name alone.
 
 ## Quick start
 

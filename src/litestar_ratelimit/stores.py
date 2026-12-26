@@ -198,7 +198,8 @@ def _import_redis() -> ModuleType:
         import redis.asyncio  # noqa: PLC0415
     except ImportError as error:
         exception = MissingDependencyException("redis")
-        # the default message is about the extras of Litestar
-        exception.detail = "RedisStore needs redis. Install it with `pip install 'litestar-ratelimit[redis]'`"
+        # the default message is about the extras of Litestar. Name redis itself, not the extra of this package: pip
+        # would look for this package on PyPI, where it is not published
+        exception.detail = "RedisStore needs redis. Install it with `pip install redis`"
         raise exception from error
     return redis

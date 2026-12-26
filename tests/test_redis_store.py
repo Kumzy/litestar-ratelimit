@@ -333,12 +333,14 @@ def test_cluster_is_rejected() -> None:
         RedisStore(RedisCluster(host="127.0.0.1"))  # type: ignore[arg-type]
 
 
-def test_missing_redis_names_the_extra(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_missing_redis_names_redis_and_not_this_package(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setitem(sys.modules, "redis", None)
     monkeypatch.setitem(sys.modules, "redis.asyncio", None)
     with pytest.raises(MissingDependencyException) as caught:
         RedisStore.from_url("redis://localhost")
-    assert "pip install 'litestar-ratelimit[redis]'" in str(caught.value)
+    assert "`pip install redis`" in str(caught.value)
+    # pip would look for this package on PyPI, where it is not published
+    assert "litestar-ratelimit" not in str(caught.value)
 
 
 def test_importing_the_package_does_not_need_redis() -> None:
